@@ -208,8 +208,12 @@ jobs:
                   in_memory=True,
                   no_updates=True,
               ) as app:
+                  target_id = int(os.environ["TG_CHANNEL_ID"])
+                  async for dialog in app.get_dialogs():
+                      if dialog.chat.id == target_id:
+                          break
                   await app.send_document(
-                      chat_id=int(os.environ["TG_CHANNEL_ID"]),
+                      chat_id=target_id,
                       document=apk_path,
                       caption=caption[:1024],
                   )
