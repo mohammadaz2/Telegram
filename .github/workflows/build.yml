@@ -173,3 +173,46 @@ jobs:
           # the APK is already compressed
           compression-level: 0
           retention-days: 30
+
+      - name: Upload APK to Telegram Channel
+        if: ${{ success() && github.event_name != 'pull_request' }}
+        env:
+          TG_SESSION_STRING: ${{ secrets.TG_SESSION_STRING }}
+          TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
+          COMMIT_SHA: ${{ github.sha }}
+          COMMIT_MSG: ${{ github.event.head_commit.message }}
+        run: |
+          if [ -z "$TG_SESSION_STRING" ] || [ -z "$TG_CHANNEL_ID" ]; then
+            echo "Telegram secrets not configured, skipping upload."
+            exit 0
+          fi
+          pip install --quiet pyrogram tgcrypto
+          python3 - << 'EOF'
+          import os, glob, asyncio
+          from pyrogram import Client
+
+          apks = glob.glob("TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk", recursive=True)
+          if not apks:
+              raise RuntimeError("No APK found to upload")
+          apk_path = apks[0]
+
+          sha = os.environ.get("COMMIT_SHA", "")[:7]
+          msg = os.environ.get("COMMIT_MSG", "").splitlines()[0] if os.environ.get("COMMIT_MSG") else ""
+          caption = f"Telegram Custom Build (arm64)\nCommit: `{sha}`\n{msg}".strip()
+
+          async def upload():
+              async with Client(
+                  "ci_uploader",
+                  session_string=os.environ["TG_SESSION_STRING"],
+                  in_memory=True,
+                  no_updates=True,
+              ) as app:
+                  await app.send_document(
+                      chat_id=int(os.environ["TG_CHANNEL_ID"]),
+                      document=apk_path,
+                      caption=caption[:1024],
+                  )
+              print("Uploaded APK to Telegram channel successfully.")
+
+          asyncio.run(upload())
+          EOF
