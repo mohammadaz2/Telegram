@@ -189,6 +189,7 @@ jobs:
           pip install --quiet pyrogram tgcrypto
           python3 - << 'EOF'
           import os, glob, asyncio
+          asyncio.set_event_loop(asyncio.new_event_loop())
           from pyrogram import Client
 
           apks = glob.glob("TMessagesProj_AppStandalone/build/outputs/apk/**/*.apk", recursive=True)
