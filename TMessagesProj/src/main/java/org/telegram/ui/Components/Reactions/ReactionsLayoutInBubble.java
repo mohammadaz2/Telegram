@@ -284,9 +284,13 @@ public class ReactionsLayoutInBubble {
                         } else if (reactionCount.count <= 3 && totalCount <= 3) {
                             for (int j = 0; j < messageObject.messageOwner.reactions.recent_reactions.size(); j++) {
                                 TLRPC.MessagePeerReaction recent = messageObject.messageOwner.reactions.recent_reactions.get(j);
+                                long peerId = MessageObject.getPeerId(recent.peer_id);
+                                if (messageObject.getDialogId() < 0 && peerId > 0 && MessagesController.getInstance(currentAccount).isUserHiddenInGroups(peerId)) {
+                                    continue;
+                                }
                                 VisibleReaction visibleReactionPeer = VisibleReaction.fromTL(recent.reaction);
                                 VisibleReaction visibleReactionCount = VisibleReaction.fromTL(reactionCount.reaction);
-                                TLObject object = MessagesController.getInstance(currentAccount).getUserOrChat(MessageObject.getPeerId(recent.peer_id));
+                                TLObject object = MessagesController.getInstance(currentAccount).getUserOrChat(peerId);
                                 if (visibleReactionPeer.equals(visibleReactionCount) && object != null) {
                                     if (users == null) {
                                         users = new ArrayList<>();

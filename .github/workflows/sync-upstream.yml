@@ -1,0 +1,60 @@
+name: Sync Upstream Telegram
+
+on:
+  schedule:
+    - cron: '0 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout feature/user-id-profile-row
+        uses: actions/checkout@v4
+        with:
+          ref: feature/user-id-profile-row
+          fetch-depth: 0
+
+      - name: Fetch and merge upstream DrKLO/Telegram
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/DrKLO/Telegram.git || true
+          git fetch upstream master
+
+          LOCAL_HEAD=$(git rev-parse HEAD)
+          UPSTREAM_HEAD=$(git rev-parse upstream/master)
+          if git merge-base --is-ancestor "$UPSTREAM_HEAD" "$LOCAL_HEAD"; then
+            echo "Already up to date with DrKLO/Telegram master."
+            exit 0
+          fi
+
+          echo "New upstream commits found. Merging..."
+          if ! git merge upstream/master --no-edit; then
+            # Auto-resolve gradle.properties if it's the only conflict (keep APP_PACKAGE=org.telegram.messengerplus)
+            if git diff --name-only --diff-filter=U | grep -qx "gradle.properties"; then
+              python3 - << 'EOF'
+          import re
+          with open("gradle.properties", "r", encoding="utf-8") as f:
+              s = f.read()
+          # Take upstream version codes/names, keep our APP_PACKAGE
+          s = re.sub(r"<<<<<<< HEAD\n.*?\n=======\n(.*?)\n>>>>>>> upstream/master", r"\1", s, flags=re.S)
+          s = re.sub(r"^APP_PACKAGE=.*$", "APP_PACKAGE=org.telegram.messengerplus", s, flags=re.M)
+          s = re.sub(r"^android\.defaults\.buildfeatures\.buildconfig=.*\n?", "", s, flags=re.M)
+          with open("gradle.properties", "w", encoding="utf-8") as f:
+              f.write(s)
+          EOF
+              git add gradle.properties
+            fi
+            if [ -n "$(git diff --name-only --diff-filter=U)" ]; then
+              echo "Unresolved merge conflicts remain:"
+              git diff --name-only --diff-filter=U
+              exit 1
+            fi
+            git commit --no-edit
+          fi
+
+          git push origin feature/user-id-profile-row

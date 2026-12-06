@@ -12465,7 +12465,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                             }
                         } else {
                             otherItem.addSubItem(block_contact, !userBlocked ? R.drawable.msg_block : R.drawable.msg_block, !userBlocked ? LocaleController.getString(R.string.BlockContact) : LocaleController.getString(R.string.Unblock));
-                    if (userBlocked && !user.self && !user.bot && currentEncryptedChat == null) {
+                    if (!user.self && !user.bot && currentEncryptedChat == null) {
                         boolean isHidden = getMessagesController().isUserHiddenInGroups(userId);
                         otherItem.addSubItem(hide_in_groups_contact, isHidden ? R.drawable.msg_user_remove : R.drawable.msg_user_remove, isHidden ? LocaleController.getString(R.string.ShowMessagesInGroups) : LocaleController.getString(R.string.HideMessagesInGroups));
                     }
@@ -12479,7 +12479,7 @@ public class ProfileActivity extends BaseFragment implements NotificationCenter.
                         otherItem.addSubItem(share_contact, R.drawable.msg_share, LocaleController.getString(R.string.ShareContact));
                     }
                     otherItem.addSubItem(block_contact, !userBlocked ? R.drawable.msg_block : R.drawable.msg_block, !userBlocked ? LocaleController.getString(R.string.BlockContact) : LocaleController.getString(R.string.Unblock));
-                    if (userBlocked && !user.self && !user.bot && currentEncryptedChat == null) {
+                    if (!user.self && !user.bot && currentEncryptedChat == null) {
                         boolean isHidden = getMessagesController().isUserHiddenInGroups(userId);
                         otherItem.addSubItem(hide_in_groups_contact, isHidden ? R.drawable.msg_user_remove : R.drawable.msg_user_remove, isHidden ? LocaleController.getString(R.string.ShowMessagesInGroups) : LocaleController.getString(R.string.HideMessagesInGroups));
                     }
