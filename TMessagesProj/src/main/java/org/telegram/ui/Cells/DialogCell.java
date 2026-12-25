@@ -3278,6 +3278,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                 if (dialogMessage != null) {
                     ArrayList<MessageObject> groupMessages = dialogMessage.get(dialog.id);
                     MessageObject object = groupMessages != null && !groupMessages.isEmpty() ? groupMessages.get(0) : null;
+                    if (object != null && MessagesController.getInstance(currentAccount).isMessageHiddenInGroups(object)) {
+                        object = null;
+                    }
                     if (object != null && (maxMessage == null || object.messageOwner.date > maxMessage.messageOwner.date)) {
                         maxMessage = object;
                     }
@@ -3344,6 +3347,9 @@ public class DialogCell extends BaseCell implements StoriesListPlaceProvider.Ava
                         clearingDialog = MessagesController.getInstance(currentAccount).isClearingDialog(dialog.id);
                         groupMessages = MessagesController.getInstance(currentAccount).dialogMessage.get(dialog.id);
                         message = groupMessages != null && groupMessages.size() > 0 ? groupMessages.get(0) : null;
+                        if (message != null && MessagesController.getInstance(currentAccount).isMessageHiddenInGroups(message)) {
+                            message = null;
+                        }
                         lastUnreadState = message != null && message.isUnread();
                         TLRPC.Chat localChat = MessagesController.getInstance(currentAccount).getChat(-dialog.id);
                         boolean isForumCell = localChat != null && localChat.forum && !isTopic;

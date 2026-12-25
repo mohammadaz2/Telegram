@@ -4577,6 +4577,37 @@ public class MessagesController extends BaseController implements NotificationCe
         }
     }
 
+    public boolean isMessageHiddenInGroups(MessageObject messageObject) {
+        if (messageObject == null || messageObject.getDialogId() >= 0) {
+            return false;
+        }
+        long senderId = messageObject.getSenderId();
+        if (senderId > 0 && isUserHiddenInGroups(senderId)) {
+            return true;
+        }
+        long fromChatId = messageObject.getFromChatId();
+        if (fromChatId > 0 && isUserHiddenInGroups(fromChatId)) {
+            return true;
+        }
+        if (messageObject.replyMessageObject != null) {
+            long replySenderId = messageObject.replyMessageObject.getSenderId();
+            if (replySenderId > 0 && isUserHiddenInGroups(replySenderId)) {
+                return true;
+            }
+            long replyFromChatId = messageObject.replyMessageObject.getFromChatId();
+            if (replyFromChatId > 0 && isUserHiddenInGroups(replyFromChatId)) {
+                return true;
+            }
+        }
+        if (messageObject.messageOwner != null && messageObject.messageOwner.reply_to != null && messageObject.messageOwner.reply_to.reply_from != null && messageObject.messageOwner.reply_to.reply_from.from_id != null) {
+            long replyFromId = MessageObject.getPeerId(messageObject.messageOwner.reply_to.reply_from.from_id);
+            if (replyFromId > 0 && isUserHiddenInGroups(replyFromId)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public void setUserHiddenInGroups(long userId, boolean hide) {
         if (userId == 0) {
             return;
@@ -12678,6 +12709,28 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private void completeReadTask(ReadTask task) {
+        if (task.dialogId < 0) {
+            ArrayList<MessageObject> topMessages = dialogMessage.get(task.dialogId);
+            if (topMessages != null && !topMessages.isEmpty()) {
+                MessageObject target = null;
+                for (int i = 0; i < topMessages.size(); i++) {
+                    MessageObject m = topMessages.get(i);
+                    if (m != null && m.getId() == task.maxId) {
+                        target = m;
+                        break;
+                    }
+                }
+                if (target == null) {
+                    MessageObject first = topMessages.get(0);
+                    if (first != null && first.getId() <= task.maxId) {
+                        target = first;
+                    }
+                }
+                if (target != null && isMessageHiddenInGroups(target)) {
+                    return;
+                }
+            }
+        }
         if (task.replyId != 0 && task.monoForumPeerId == 0) {
             TLRPC.TL_messages_readDiscussion req = new TLRPC.TL_messages_readDiscussion();
             req.msg_id = (int) task.replyId;

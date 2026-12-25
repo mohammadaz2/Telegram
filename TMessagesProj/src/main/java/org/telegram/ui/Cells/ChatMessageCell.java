@@ -12209,18 +12209,7 @@ public class ChatMessageCell extends BaseCell implements SeekBar.SeekBarDelegate
     }
 
     private boolean isMessageSenderHiddenInGroups(MessageObject messageObject) {
-        if (messageObject == null) {
-            return false;
-        }
-        long senderId = messageObject.getSenderId();
-        if (senderId > 0 && MessagesController.getInstance(currentAccount).isUserHiddenInGroups(senderId)) {
-            return true;
-        }
-        long fromChatId = messageObject.getFromChatId();
-        if (fromChatId > 0 && MessagesController.getInstance(currentAccount).isUserHiddenInGroups(fromChatId)) {
-            return true;
-        }
-        return false;
+        return MessagesController.getInstance(currentAccount).isMessageHiddenInGroups(messageObject);
     }
 
     private boolean computeIsHiddenInGroups(MessageObject messageObject) {

@@ -643,18 +643,7 @@ public class ChatActionCell extends BaseCell implements DownloadController.FileD
     private int walletSendState = -1;
 
     private boolean computeHiddenInGroups(MessageObject messageObject) {
-        if (messageObject == null || messageObject.getDialogId() >= 0) {
-            return false;
-        }
-        long senderId = messageObject.getSenderId();
-        if (senderId > 0 && MessagesController.getInstance(currentAccount).isUserHiddenInGroups(senderId)) {
-            return true;
-        }
-        long fromChatId = messageObject.getFromChatId();
-        if (fromChatId > 0 && MessagesController.getInstance(currentAccount).isUserHiddenInGroups(fromChatId)) {
-            return true;
-        }
-        return false;
+        return MessagesController.getInstance(currentAccount).isMessageHiddenInGroups(messageObject);
     }
 
     // On-chain offer card of 777000 (layer 234): button inside the card, ribbon on the gift, ticking countdown.
