@@ -473,6 +473,7 @@ public class NotificationsController extends BaseController implements Notificat
                 try {
                     systemNotificationManager.deleteNotificationChannelGroup("channels" + currentAccount);
                     systemNotificationManager.deleteNotificationChannelGroup("groups" + currentAccount);
+                    systemNotificationManager.deleteNotificationChannelGroup("bots" + currentAccount);
                     systemNotificationManager.deleteNotificationChannelGroup("private" + currentAccount);
                     systemNotificationManager.deleteNotificationChannelGroup("stories" + currentAccount);
                     systemNotificationManager.deleteNotificationChannelGroup("other" + currentAccount);
@@ -1883,7 +1884,7 @@ public class NotificationsController extends BaseController implements Notificat
                 if (Build.VERSION.SDK_INT > Build.VERSION_CODES.O_MR1) {
                     userName[0] = messageObject.localName;
                 }
-                if (!dialogPreviewEnabled || !preferences.getBoolean("EnablePreviewAll", true)) {
+                if (!dialogPreviewEnabled || !preferences.getBoolean(isBotDialog(fromId) ? "EnablePreviewBot" : "EnablePreviewAll", true)) {
                     if (preview != null) {
                         preview[0] = false;
                     }
@@ -1988,7 +1989,7 @@ public class NotificationsController extends BaseController implements Notificat
             if (messageObject.messageOwner != null && messageObject.messageOwner.rich_message != null) {
                 return messageObject.messageText.toString();
             }
-            if (dialogPreviewEnabled && (chat_id == 0 && fromId != 0 && preferences.getBoolean("EnablePreviewAll", true) || chat_id != 0 && (!isChannel && preferences.getBoolean("EnablePreviewGroup", true) || isChannel && preferences.getBoolean("EnablePreviewChannel", true)))) {
+            if (dialogPreviewEnabled && (chat_id == 0 && fromId != 0 && preferences.getBoolean(isBotDialog(fromId) ? "EnablePreviewBot" : "EnablePreviewAll", true) || chat_id != 0 && (!isChannel && preferences.getBoolean("EnablePreviewGroup", true) || isChannel && preferences.getBoolean("EnablePreviewChannel", true)))) {
                 if (messageObject.messageOwner instanceof TLRPC.TL_messageService) {
                     userName[0] = null;
                     if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionGramTransfer) {
@@ -2583,7 +2584,7 @@ public class NotificationsController extends BaseController implements Notificat
         boolean dialogPreviewEnabled = preferences.getBoolean("content_preview_" + dialogId, true);
         if (messageObject.isFcmMessage()) {
             if (chatId == 0 && fromId != 0) {
-                if (!dialogPreviewEnabled || !preferences.getBoolean("EnablePreviewAll", true)) {
+                if (!dialogPreviewEnabled || !preferences.getBoolean(isBotDialog(fromId) ? "EnablePreviewBot" : "EnablePreviewAll", true)) {
                     if (preview != null) {
                         preview[0] = false;
                     }
@@ -2661,7 +2662,7 @@ public class NotificationsController extends BaseController implements Notificat
             msg = LocaleController.getString(R.string.YouHaveNewMessage);
         } else {
             if (chatId == 0 && fromId != 0) {
-                if (dialogPreviewEnabled && preferences.getBoolean("EnablePreviewAll", true)) {
+                if (dialogPreviewEnabled && preferences.getBoolean(isBotDialog(fromId) ? "EnablePreviewBot" : "EnablePreviewAll", true)) {
                     if (messageObject.messageOwner instanceof TLRPC.TL_messageService) {
                         if (messageObject.messageOwner.action instanceof TLRPC.TL_messageActionGramTransfer) {
                             msg = getGramTransferNotification(messageObject, name);
@@ -3566,6 +3567,8 @@ public class NotificationsController extends BaseController implements Notificat
                     key = "channels";
                 } else if (type == TYPE_GROUP) {
                     key = "groups";
+                } else if (type == TYPE_BOT) {
+                    key = "bots";
                 } else if (type == TYPE_STORIES) {
                     key = "stories";
                 } else if (type == TYPE_REACTIONS_MESSAGES || type == TYPE_REACTIONS_STORIES) {
@@ -3593,6 +3596,8 @@ public class NotificationsController extends BaseController implements Notificat
                     key = "channels_ia";
                 } else if (type == TYPE_GROUP) {
                     key = "groups_ia";
+                } else if (type == TYPE_BOT) {
+                    key = "bots_ia";
                 } else if (type == TYPE_STORIES) {
                     key = "stories_ia";
                 } else if (type == TYPE_REACTIONS_MESSAGES || type == TYPE_REACTIONS_STORIES) {
@@ -3618,6 +3623,8 @@ public class NotificationsController extends BaseController implements Notificat
                 overwriteKey = "overwrite_channel";
             } else if (type == TYPE_GROUP) {
                 overwriteKey = "overwrite_group";
+            } else if (type == TYPE_BOT) {
+                overwriteKey = "overwrite_bot";
             } else if (type == TYPE_STORIES) {
                 overwriteKey = "overwrite_stories";
             } else if (type == TYPE_REACTIONS_MESSAGES || type == TYPE_REACTIONS_STORIES) {
@@ -3810,6 +3817,7 @@ public class NotificationsController extends BaseController implements Notificat
             List<NotificationChannelGroup> list = systemNotificationManager.getNotificationChannelGroups();
             String channelsId = "channels" + currentAccount;
             String groupsId = "groups" + currentAccount;
+            String botsId = "bots" + currentAccount;
             String privateId = "private" + currentAccount;
             String storiesId = "stories" + currentAccount;
             String reactionsId = "reactions" + currentAccount;
@@ -3820,6 +3828,8 @@ public class NotificationsController extends BaseController implements Notificat
                     channelsId = null;
                 } else if (groupsId != null && groupsId.equals(id)) {
                     groupsId = null;
+                } else if (botsId != null && botsId.equals(id)) {
+                    botsId = null;
                 } else if (storiesId != null && storiesId.equals(id)) {
                     storiesId = null;
                 } else if (reactionsId != null && reactionsId.equals(id)) {
@@ -3829,12 +3839,12 @@ public class NotificationsController extends BaseController implements Notificat
                 } else if (otherId != null && otherId.equals(id)) {
                     otherId = null;
                 }
-                if (channelsId == null && storiesId == null && reactionsId == null && groupsId == null && privateId == null && otherId == null) {
+                if (channelsId == null && botsId == null && storiesId == null && reactionsId == null && groupsId == null && privateId == null && otherId == null) {
                     break;
                 }
             }
 
-            if (channelsId != null || groupsId != null || reactionsId != null || storiesId != null || privateId != null || otherId != null) {
+            if (channelsId != null || groupsId != null || botsId != null || reactionsId != null || storiesId != null || privateId != null || otherId != null) {
                 final TLRPC.User user = getMessagesController().getUser(getUserConfig().getClientUserId());
                 if (user == null) {
                     getUserConfig().getCurrentUser();
@@ -3852,6 +3862,9 @@ public class NotificationsController extends BaseController implements Notificat
                 }
                 if (groupsId != null) {
                     channelGroups.add(new NotificationChannelGroup(groupsId, LocaleController.getString(R.string.NotificationsGroups) + userName));
+                }
+                if (botsId != null) {
+                    channelGroups.add(new NotificationChannelGroup(botsId, LocaleController.getString(R.string.NotificationsBots) + userName));
                 }
                 if (storiesId != null) {
                     channelGroups.add(new NotificationChannelGroup(storiesId, LocaleController.getString(R.string.NotificationsStories) + userName));
@@ -3891,6 +3904,9 @@ public class NotificationsController extends BaseController implements Notificat
         } else if (type == TYPE_GROUP) {
             groupId = "groups" + currentAccount;
             overwriteKey = "overwrite_group";
+        } else if (type == TYPE_BOT) {
+            groupId = "bots" + currentAccount;
+            overwriteKey = "overwrite_bot";
         } else if (type == TYPE_STORIES) {
             groupId = "stories" + currentAccount;
             overwriteKey = "overwrite_stories";
@@ -3919,6 +3935,8 @@ public class NotificationsController extends BaseController implements Notificat
                 key = isInApp ? "channels_ia" : "channels";
             } else if (type == TYPE_GROUP) {
                 key = isInApp ? "groups_ia" : "groups";
+            } else if (type == TYPE_BOT) {
+                key = isInApp ? "bots_ia" : "bots";
             } else if (type == TYPE_STORIES) {
                 key = isInApp ? "stories_ia" : "stories";
             } else if (type == TYPE_REACTIONS_MESSAGES || type == TYPE_REACTIONS_STORIES) {
@@ -4026,6 +4044,8 @@ public class NotificationsController extends BaseController implements Notificat
                                         editor.putInt("priority_channel", priority);
                                     } else if (type == TYPE_GROUP) {
                                         editor.putInt("priority_group", priority);
+                                    } else if (type == TYPE_BOT) {
+                                        editor.putInt("priority_bot", priority);
                                     } else if (type == TYPE_STORIES) {
                                         editor.putInt("priority_stories", priority);
                                     } else if (type == TYPE_REACTIONS_MESSAGES || type == TYPE_REACTIONS_STORIES) {
@@ -4056,6 +4076,8 @@ public class NotificationsController extends BaseController implements Notificat
                                         editor.putInt("vibrate_channel", vibrate ? 0 : 2);
                                     } else if (type == TYPE_GROUP) {
                                         editor.putInt("vibrate_group", vibrate ? 0 : 2);
+                                    } else if (type == TYPE_BOT) {
+                                        editor.putInt("vibrate_bot", vibrate ? 0 : 2);
                                     } else if (type == TYPE_STORIES) {
                                         editor.putInt("vibrate_stories", vibrate ? 0 : 2);
                                     } else if (type == TYPE_REACTIONS_MESSAGES || type == TYPE_REACTIONS_STORIES) {
@@ -4080,6 +4102,8 @@ public class NotificationsController extends BaseController implements Notificat
                                         editor.putInt("ChannelLed", channelLedColor);
                                     } else if (type == TYPE_GROUP) {
                                         editor.putInt("GroupLed", channelLedColor);
+                                    } else if (type == TYPE_BOT) {
+                                        editor.putInt("BotLed", channelLedColor);
                                     } else if (type == TYPE_STORIES) {
                                         editor.putInt("StoriesLed", channelLedColor);
                                     } else if (type == TYPE_REACTIONS_STORIES || type == TYPE_REACTIONS_MESSAGES) {
@@ -4544,17 +4568,32 @@ public class NotificationsController extends BaseController implements Notificat
                     chatType = TYPE_GROUP;
                 }
             } else if (userId != 0) {
-                long soundDocumentId = preferences.getLong(story ? "StoriesSoundDocId" : "GlobalSoundDocId", 0);
-                if (soundDocumentId != 0) {
-                    isInternalSoundFile = true;
-                    soundPath = getMediaDataController().ringtoneDataStore.getSoundPath(soundDocumentId);
+                boolean isBot = !story && isBotDialog(userId);
+                if (isBot) {
+                    long soundDocumentId = preferences.getLong("BotSoundDocId", 0);
+                    if (soundDocumentId != 0) {
+                        isInternalSoundFile = true;
+                        soundPath = getMediaDataController().ringtoneDataStore.getSoundPath(soundDocumentId);
+                    } else {
+                        soundPath = preferences.getString("BotSoundPath", defaultPath);
+                    }
+                    vibrate = preferences.getInt("vibrate_bot", 0);
+                    importance = preferences.getInt("priority_bot", 1);
+                    ledColor = preferences.getInt("BotLed", 0xff0000ff);
+                    chatType = TYPE_BOT;
                 } else {
-                    soundPath = preferences.getString(story ? "StoriesSoundPath" : "GlobalSoundPath", defaultPath);
+                    long soundDocumentId = preferences.getLong(story ? "StoriesSoundDocId" : "GlobalSoundDocId", 0);
+                    if (soundDocumentId != 0) {
+                        isInternalSoundFile = true;
+                        soundPath = getMediaDataController().ringtoneDataStore.getSoundPath(soundDocumentId);
+                    } else {
+                        soundPath = preferences.getString(story ? "StoriesSoundPath" : "GlobalSoundPath", defaultPath);
+                    }
+                    vibrate = preferences.getInt("vibrate_messages", 0);
+                    importance = preferences.getInt("priority_messages", 1);
+                    ledColor = preferences.getInt("MessagesLed", 0xff0000ff);
+                    chatType = story ? TYPE_STORIES : TYPE_PRIVATE;
                 }
-                vibrate = preferences.getInt("vibrate_messages", 0);
-                importance = preferences.getInt("priority_messages", 1);
-                ledColor = preferences.getInt("MessagesLed", 0xff0000ff);
-                chatType = story ? TYPE_STORIES : TYPE_PRIVATE;
             }
             if (vibrate == 4) {
                 vibrateOnlyIfSilent = true;
@@ -4870,6 +4909,8 @@ public class NotificationsController extends BaseController implements Notificat
                     editor.putString("ChannelSound", ringtoneName);
                 } else if (chatType == TYPE_GROUP) {
                     editor.putString("GroupSound", ringtoneName);
+                } else if (chatType == TYPE_BOT) {
+                    editor.putString("BotSound", ringtoneName);
                 } else if (chatType == TYPE_PRIVATE) {
                     editor.putString("GlobalSound", ringtoneName);
                 } else if (chatType == TYPE_STORIES) {
@@ -4881,6 +4922,8 @@ public class NotificationsController extends BaseController implements Notificat
                     editor.putString("ChannelSoundPath", newSound);
                 } else if (chatType == TYPE_GROUP) {
                     editor.putString("GroupSoundPath", newSound);
+                } else if (chatType == TYPE_BOT) {
+                    editor.putString("BotSoundPath", newSound);
                 } else if (chatType == TYPE_PRIVATE) {
                     editor.putString("GlobalSoundPath", newSound);
                 } else if (chatType == TYPE_STORIES) {
@@ -6198,8 +6241,20 @@ public class NotificationsController extends BaseController implements Notificat
     public final static int TYPE_STORIES = 3;
     public final static int TYPE_REACTIONS_MESSAGES = 4;
     public final static int TYPE_REACTIONS_STORIES = 5;
+    public final static int TYPE_BOT = 6;
+
+    public boolean isBotDialog(long dialogId) {
+        if (!DialogObject.isUserDialog(dialogId)) {
+            return false;
+        }
+        TLRPC.User user = getMessagesController().getUser(dialogId);
+        return user != null && user.bot;
+    }
 
     public void updateServerNotificationsSettings(int type) {
+        if (type == TYPE_BOT) {
+            return;
+        }
         SharedPreferences preferences = getAccountInstance().getNotificationsSettings();
         if (type == TYPE_REACTIONS_MESSAGES || type == TYPE_REACTIONS_STORIES) {
             TL_account.setReactionsNotifySettings req = new TL_account.setReactionsNotifySettings();
@@ -6311,6 +6366,8 @@ public class NotificationsController extends BaseController implements Notificat
                     type = TYPE_GROUP;
                 }
             }
+        } else if (isBotDialog(dialogId)) {
+            type = TYPE_BOT;
         } else {
             type = TYPE_PRIVATE;
         }
@@ -6342,6 +6399,8 @@ public class NotificationsController extends BaseController implements Notificat
             return "EnableGroup2";
         } else if (type == TYPE_PRIVATE) {
             return "EnableAll2";
+        } else if (type == TYPE_BOT) {
+            return "EnableBot2";
         } else {
             return "EnableChannel2";
         }

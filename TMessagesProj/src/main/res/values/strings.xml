@@ -2738,6 +2738,7 @@
     <string name="NotificationsPrivateChats">Private Chats</string>
     <string name="NotificationsGroups">Groups</string>
     <string name="NotificationsChannels">Channels</string>
+    <string name="NotificationsBots">Bots</string>
     <string name="NotificationsStories">Stories</string>
     <string name="NotificationsReactions">Reactions</string>
     <string name="NotificationsExceptionsAlert">Please note that **%1$s** are listed as exceptions and won\'t be affected by this change.</string>

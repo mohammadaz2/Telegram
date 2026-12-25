@@ -10,6 +10,7 @@ package org.telegram.ui;
 
 import static org.telegram.messenger.AndroidUtilities.dp;
 import static org.telegram.messenger.LocaleController.getString;
+import static org.telegram.messenger.NotificationsController.TYPE_BOT;
 import static org.telegram.messenger.NotificationsController.TYPE_CHANNEL;
 import static org.telegram.messenger.NotificationsController.TYPE_GROUP;
 import static org.telegram.messenger.NotificationsController.TYPE_PRIVATE;
@@ -270,6 +271,7 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
         switch (currentType) {
             case TYPE_PRIVATE: color = getNotificationsSettings().getInt("MessagesLed", color); break;
             case TYPE_GROUP:   color = getNotificationsSettings().getInt("GroupLed", color); break;
+            case TYPE_BOT:     color = getNotificationsSettings().getInt("BotLed", color); break;
             case TYPE_STORIES: color = getNotificationsSettings().getInt("StoriesLed", color); break;
             case TYPE_CHANNEL: color = getNotificationsSettings().getInt("ChannelLed", color); break;
             case TYPE_REACTIONS_MESSAGES:
@@ -307,6 +309,10 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
                 value = prefs.getString("GroupSound", value);
                 documentId = prefs.getLong("GroupSoundDocId", 0);
                 break;
+            case TYPE_BOT:
+                value = prefs.getString("BotSound", value);
+                documentId = prefs.getLong("BotSoundDocId", 0);
+                break;
             case TYPE_REACTIONS_MESSAGES:
             case TYPE_REACTIONS_STORIES:
                 value = prefs.getString("ReactionSound", value);
@@ -341,6 +347,7 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
         switch (currentType) {
             case TYPE_PRIVATE: option = getNotificationsSettings().getInt("priority_messages", 1); break;
             case TYPE_GROUP:   option = getNotificationsSettings().getInt("priority_group", 1); break;
+            case TYPE_BOT:     option = getNotificationsSettings().getInt("priority_bot", 1); break;
             case TYPE_STORIES: option = getNotificationsSettings().getInt("priority_stories", 1); break;
             case TYPE_CHANNEL: option = getNotificationsSettings().getInt("priority_channel", 1); break;
             case TYPE_REACTIONS_MESSAGES:
@@ -865,6 +872,8 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
                     key = "vibrate_messages";
                 } else if (currentType == TYPE_GROUP) {
                     key = "vibrate_group";
+                } else if (currentType == TYPE_BOT) {
+                    key = "vibrate_bot";
                 } else if (currentType == TYPE_STORIES) {
                     key = "vibrate_stories";
                 } else if (currentType == TYPE_REACTIONS_MESSAGES || currentType == TYPE_REACTIONS_STORIES) {
@@ -936,6 +945,9 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
                 } else if (currentType == TYPE_GROUP) {
                     enabled = preferences.getBoolean("EnablePreviewGroup", true);
                     editor.putBoolean("EnablePreviewGroup", !enabled);
+                } else if (currentType == TYPE_BOT) {
+                    enabled = preferences.getBoolean("EnablePreviewBot", true);
+                    editor.putBoolean("EnablePreviewBot", !enabled);
                 } else if (currentType == TYPE_STORIES) {
                     enabled = !preferences.getBoolean("EnableHideStoriesSenders", false);
                     editor.putBoolean("EnableHideStoriesSenders", enabled);
@@ -1120,6 +1132,7 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
         getMessagesStorage().getStorageQueue().postRunnable(() -> {
             ArrayList<NotificationsSettingsActivity.NotificationException> usersResult = new ArrayList<>();
             ArrayList<NotificationsSettingsActivity.NotificationException> chatsResult = new ArrayList<>();
+            ArrayList<NotificationsSettingsActivity.NotificationException> botsResult = new ArrayList<>();
             ArrayList<NotificationsSettingsActivity.NotificationException> storiesResult = new ArrayList<>();
             ArrayList<NotificationsSettingsActivity.NotificationException> storiesAutoResult = new ArrayList<>();
             ArrayList<NotificationsSettingsActivity.NotificationException> channelsResult = new ArrayList<>();
@@ -1175,10 +1188,15 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
                             if (user == null) {
                                 usersToLoad.add(did);
                                 waitingForLoadExceptions.put(did, exception);
+                                continue;
                             } else if (user.deleted) {
                                 continue;
                             }
-                            usersResult.add(exception);
+                            if (user.bot) {
+                                botsResult.add(exception);
+                            } else {
+                                usersResult.add(exception);
+                            }
                         } else {
                             TLRPC.Chat chat = getMessagesController().getChat(-did);
                             if (chat == null) {
@@ -1284,7 +1302,15 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
                     if (user.deleted) {
                         continue;
                     }
+                    NotificationsSettingsActivity.NotificationException exception = waitingForLoadExceptions.get(user.id);
                     waitingForLoadExceptions.remove(user.id);
+                    if (exception != null && !exception.story) {
+                        if (user.bot) {
+                            botsResult.add(exception);
+                        } else {
+                            usersResult.add(exception);
+                        }
+                    }
                 }
                 for (int a = 0, size = encryptedChats.size(); a < size; a++) {
                     TLRPC.EncryptedChat encryptedChat = encryptedChats.get(a);
@@ -1297,6 +1323,7 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
                         channelsResult.remove(waitingForLoadExceptions.valueAt(a));
                     } else {
                         usersResult.remove(waitingForLoadExceptions.valueAt(a));
+                        botsResult.remove(waitingForLoadExceptions.valueAt(a));
                     }
                 }
             }
@@ -1308,6 +1335,8 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
                     exceptions = usersResult;
                 } else if (currentType == TYPE_GROUP) {
                     exceptions = chatsResult;
+                } else if (currentType == TYPE_BOT) {
+                    exceptions = botsResult;
                 } else if (currentType == TYPE_STORIES) {
                     exceptions = storiesResult;
                     autoExceptions = storiesAutoResult;
@@ -1448,6 +1477,8 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
                     text = R.string.NotifyMeAboutPrivate;
                 } else if (currentType == TYPE_GROUP) {
                     text = R.string.NotifyMeAboutGroups;
+                } else if (currentType == TYPE_BOT) {
+                    text = R.string.NotificationsBots;
                 } else {
                     text = R.string.NotifyMeAboutChannels;
                 }
@@ -1468,6 +1499,7 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
                 switch (currentType) {
                     case TYPE_PRIVATE: enabled = prefs.getBoolean("EnablePreviewAll", true); break;
                     case TYPE_GROUP:   enabled = prefs.getBoolean("EnablePreviewGroup", true); break;
+                    case TYPE_BOT:     enabled = prefs.getBoolean("EnablePreviewBot", true); break;
                     case TYPE_CHANNEL: enabled = prefs.getBoolean("EnablePreviewChannel", true); break;
                 }
                 previewRow = items.size();
@@ -1489,6 +1521,9 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
                         break;
                     case TYPE_GROUP:
                         vibrate = prefs.getInt("vibrate_group", 0);
+                        break;
+                    case TYPE_BOT:
+                        vibrate = prefs.getInt("vibrate_bot", 0);
                         break;
                     case TYPE_STORIES:
                         vibrate = prefs.getInt("vibrate_stories", 0);
@@ -1601,6 +1636,14 @@ public class NotificationsCustomSettingsActivity extends BaseFragment implements
                 } else {
                     editor.putString("GroupSound", "NoSound");
                     editor.putString("GroupSoundPath", "NoSound");
+                }
+            } else if (currentType == TYPE_BOT) {
+                if (name != null && ringtone != null) {
+                    editor.putString("BotSound", name);
+                    editor.putString("BotSoundPath", ringtone.toString());
+                } else {
+                    editor.putString("BotSound", "NoSound");
+                    editor.putString("BotSoundPath", "NoSound");
                 }
             } else if (currentType == TYPE_CHANNEL) {
                 if (name != null && ringtone != null) {

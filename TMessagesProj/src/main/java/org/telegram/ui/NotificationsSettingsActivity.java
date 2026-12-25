@@ -95,6 +95,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
     private ArrayList<NotificationException> exceptionUsers = null;
     private ArrayList<NotificationException> exceptionChats = null;
     private ArrayList<NotificationException> exceptionChannels = null;
+    private ArrayList<NotificationException> exceptionBots = null;
     private ArrayList<NotificationException> exceptionStories = null;
     private ArrayList<NotificationException> exceptionAutoStories = null;
 
@@ -113,6 +114,8 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
     private int groupRow;
     @Keep
     private int channelsRow;
+    @Keep
+    private int botsRow;
     @Keep
     private int storiesRow;
     @Keep
@@ -182,6 +185,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
         privateRow = rowCount++;
         groupRow = rowCount++;
         channelsRow = rowCount++;
+        botsRow = rowCount++;
         storiesRow = rowCount++;
         reactionsRow = rowCount++;
         notificationsSection2Row = rowCount++;
@@ -238,6 +242,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
             ArrayList<NotificationException> usersResult = new ArrayList<>();
             ArrayList<NotificationException> chatsResult = new ArrayList<>();
             ArrayList<NotificationException> channelsResult = new ArrayList<>();
+            ArrayList<NotificationException> botsResult = new ArrayList<>();
             ArrayList<NotificationException> storiesResult = new ArrayList<>();
             ArrayList<NotificationException> storiesAutoResult = new ArrayList<>();
             LongSparseArray<NotificationException> waitingForLoadExceptions = new LongSparseArray<>();
@@ -296,10 +301,15 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                             if (user == null) {
                                 usersToLoad.add(did);
                                 waitingForLoadExceptions.put(did, exception);
+                                continue;
                             } else if (user.deleted) {
                                 continue;
                             }
-                            usersResult.add(exception);
+                            if (user.bot) {
+                                botsResult.add(exception);
+                            } else {
+                                usersResult.add(exception);
+                            }
                         } else {
                             TLRPC.Chat chat = MessagesController.getInstance(currentAccount).getChat(-did);
                             if (chat == null) {
@@ -405,7 +415,15 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                     if (user.deleted) {
                         continue;
                     }
+                    NotificationException exception = waitingForLoadExceptions.get(user.id);
                     waitingForLoadExceptions.remove(user.id);
+                    if (exception != null && !exception.story) {
+                        if (user.bot) {
+                            botsResult.add(exception);
+                        } else {
+                            usersResult.add(exception);
+                        }
+                    }
                 }
                 for (int a = 0, size = encryptedChats.size(); a < size; a++) {
                     TLRPC.EncryptedChat encryptedChat = encryptedChats.get(a);
@@ -418,6 +436,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                         channelsResult.remove(waitingForLoadExceptions.valueAt(a));
                     } else {
                         usersResult.remove(waitingForLoadExceptions.valueAt(a));
+                        botsResult.remove(waitingForLoadExceptions.valueAt(a));
                     }
                 }
             }
@@ -428,12 +447,14 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                 exceptionUsers = usersResult;
                 exceptionChats = chatsResult;
                 exceptionChannels = channelsResult;
+                exceptionBots = botsResult;
                 exceptionStories = storiesResult;
                 exceptionAutoStories = storiesAutoResult;
                 if (adapter != null) {
                     adapter.notifyItemChanged(privateRow);
                     adapter.notifyItemChanged(groupRow);
                     adapter.notifyItemChanged(channelsRow);
+                    adapter.notifyItemChanged(botsRow);
                     adapter.notifyItemChanged(storiesRow);
                 }
 
@@ -454,6 +475,8 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
             exceptions = exceptionUsers;
         } else if (type == NotificationsController.TYPE_GROUP) {
             exceptions = exceptionChats;
+        } else if (type == NotificationsController.TYPE_BOT) {
+            exceptions = exceptionBots;
         } else if (type == NotificationsController.TYPE_REACTIONS_MESSAGES) {
             exceptions = null;
         } else if (type == NotificationsController.TYPE_STORIES) {
@@ -515,7 +538,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
             if (getParentActivity() == null) {
                 return;
             }
-            if (position == privateRow || position == groupRow || position == channelsRow || position == storiesRow || position == reactionsRow) {
+            if (position == privateRow || position == groupRow || position == channelsRow || position == botsRow || position == storiesRow || position == reactionsRow) {
                 int type;
                 ArrayList<NotificationException> exceptions;
                 ArrayList<NotificationException> autoExceptions = null;
@@ -526,6 +549,10 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                 } else if (position == groupRow) {
                     type = NotificationsController.TYPE_GROUP;
                     exceptions = exceptionChats;
+                    enabled = getNotificationsController().isGlobalNotificationsEnabled(type);
+                } else if (position == botsRow) {
+                    type = NotificationsController.TYPE_BOT;
+                    exceptions = exceptionBots;
                     enabled = getNotificationsController().isGlobalNotificationsEnabled(type);
                 } else if (position == storiesRow) {
                     type = NotificationsController.TYPE_STORIES;
@@ -892,6 +919,12 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
             if (exceptions != null && !exceptions.isEmpty()) {
                 alertText = LocaleController.formatPluralString("Groups", exceptions.size());
             }
+        } else if (position == botsRow) {
+            exceptions = exceptionBots;
+            autoExceptions = null;
+            if (exceptions != null && !exceptions.isEmpty()) {
+                alertText = LocaleController.formatPluralString("ChatsException", exceptions.size());
+            }
         } else if (position == reactionsRow) {
             whenDone.run();
             return;
@@ -1077,6 +1110,11 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                         exceptions = exceptionChats;
                         offUntil = preferences.getInt("EnableGroup2", 0);
                         icon = R.drawable.msg_groups;
+                    } else if (position == botsRow) {
+                        text = getString(R.string.NotificationsBots);
+                        exceptions = exceptionBots;
+                        offUntil = preferences.getInt("EnableBot2", 0);
+                        icon = R.drawable.msg_bot;
                     } else if (position == storiesRow) {
                         text = getString(R.string.NotificationStories);
                         exceptions = exceptionStories;
@@ -1218,7 +1256,7 @@ public class NotificationsSettingsActivity extends BaseFragment implements Notif
                 return 1;
             } else if (position == resetNotificationsRow) {
                 return 2;
-            } else if (position == privateRow || position == groupRow || position == channelsRow || position == storiesRow || position == reactionsRow) {
+            } else if (position == privateRow || position == groupRow || position == channelsRow || position == botsRow || position == storiesRow || position == reactionsRow) {
                 return 3;
             } else if (position == eventsSection2Row || position == notificationsSection2Row || position == otherSection2Row ||
                     position == resetSection2Row || position == callsSection2Row || position == badgeNumberSection2Row ||

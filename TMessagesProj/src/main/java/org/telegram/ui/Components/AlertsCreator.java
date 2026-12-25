@@ -7385,6 +7385,8 @@ public class AlertsCreator {
                 selected[0] = preferences.getInt("priority_messages", 1);
             } else if (globalType == NotificationsController.TYPE_GROUP) {
                 selected[0] = preferences.getInt("priority_group", 1);
+            } else if (globalType == NotificationsController.TYPE_BOT) {
+                selected[0] = preferences.getInt("priority_bot", 1);
             } else if (globalType == NotificationsController.TYPE_CHANNEL) {
                 selected[0] = preferences.getInt("priority_channel", 1);
             } else if (globalType == NotificationsController.TYPE_STORIES) {
@@ -7457,6 +7459,9 @@ public class AlertsCreator {
                     } else if (globalType == NotificationsController.TYPE_GROUP) {
                         editor.putInt("priority_group", option);
                         selected[0] = preferences.getInt("priority_group", 1);
+                    } else if (globalType == NotificationsController.TYPE_BOT) {
+                        editor.putInt("priority_bot", option);
+                        selected[0] = preferences.getInt("priority_bot", 1);
                     } else if (globalType == NotificationsController.TYPE_CHANNEL) {
                         editor.putInt("priority_channel", option);
                         selected[0] = preferences.getInt("priority_channel", 1);
