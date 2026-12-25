@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 jobs:
   sync:
@@ -17,8 +18,11 @@ jobs:
         with:
           ref: feature/user-id-profile-row
           fetch-depth: 0
+          token: ${{ secrets.SYNC_PAT || github.token }}
 
       - name: Fetch and merge upstream DrKLO/Telegram
+        env:
+          GH_TOKEN: ${{ secrets.SYNC_PAT || github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
@@ -34,13 +38,12 @@ jobs:
 
           echo "New upstream commits found. Merging..."
           if ! git merge upstream/master --no-edit; then
-            # Auto-resolve gradle.properties if it's the only conflict (keep APP_PACKAGE=org.telegram.messengerplus)
+            # Auto-resolve gradle.properties if it conflicts (keep APP_PACKAGE=org.telegram.messengerplus)
             if git diff --name-only --diff-filter=U | grep -qx "gradle.properties"; then
               python3 - << 'EOF'
           import re
           with open("gradle.properties", "r", encoding="utf-8") as f:
               s = f.read()
-          # Take upstream version codes/names, keep our APP_PACKAGE
           s = re.sub(r"<<<<<<< HEAD\n.*?\n=======\n(.*?)\n>>>>>>> upstream/master", r"\1", s, flags=re.S)
           s = re.sub(r"^APP_PACKAGE=.*$", "APP_PACKAGE=org.telegram.messengerplus", s, flags=re.M)
           s = re.sub(r"^android\.defaults\.buildfeatures\.buildconfig=.*\n?", "", s, flags=re.M)
@@ -58,3 +61,12 @@ jobs:
           fi
 
           git push origin feature/user-id-profile-row
+
+          # Explicitly trigger build.yml (GITHUB_TOKEN pushes do not trigger on: push workflows)
+          curl -sf -X POST \
+            -H "Authorization: token ${GH_TOKEN}" \
+            -H "Accept: application/vnd.github.v3+json" \
+            "https://api.github.com/repos/${{ github.repository }}/actions/workflows/build.yml/dispatches" \
+            -d '{"ref":"feature/user-id-profile-row"}' \
+            && echo "Triggered build.yml on feature/user-id-profile-row." \
+            || echo "Note: push completed; build.yml dispatch returned non-2xx (check SYNC_PAT)."
